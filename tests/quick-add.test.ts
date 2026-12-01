@@ -76,6 +76,23 @@ describe("parseQuickEvent", () => {
     expect(review.title).toBe("Client review");
   });
 
+  it("discards detected date phrases without a day or time marker", () => {
+    expect(parse("Call in 2 hours", "in 2 hours", local(8, 11)).title).toBe("Call");
+    expect(parse("in 2 hours", "in 2 hours", local(8, 11)).title).toBe("New Event");
+  });
+
+  it.each([
+    ["Lunch 12pm", "Lunch"],
+    ["Lunch 12:30pm", "Lunch"],
+    ["Review next Monday", "Review"],
+    ["Holiday 24 December", "Holiday"],
+    ["Trip 10-12 Dec", "Trip"],
+    ["Marketing review tomorrow 3pm", "Marketing review"],
+    ["Room 2 tomorrow 3pm", "Room 2"],
+  ])("recovers the title from an absorbed date range: %s", (input, title) => {
+    expect(parse(input, input, local(9, 15)).title).toBe(title);
+  });
+
   it("keeps meal-title recovery separate from duration and location parsing", () => {
     const event = parse(
       "Lunch tomorrow 3pm for 30m at Office",
@@ -84,6 +101,18 @@ describe("parseQuickEvent", () => {
     );
     expect(event).toMatchObject({
       title: "Lunch",
+      startAt: local(9, 15),
+      endAt: local(9, 15, 30),
+      location: "Office",
+    });
+
+    const teamLunch = parse(
+      "Team lunch tomorrow 3pm for 30m at Office",
+      "lunch tomorrow 3pm",
+      local(9, 15),
+    );
+    expect(teamLunch).toMatchObject({
+      title: "Team lunch",
       startAt: local(9, 15),
       endAt: local(9, 15, 30),
       location: "Office",
