@@ -35,6 +35,7 @@ import {
   joinMenuLabel,
   needsCalendarAccess,
   eventTimeRange,
+  eventDetailRows,
   trayIconEvent,
   upcomingFetchEnd,
   occurrenceKey,
@@ -517,9 +518,7 @@ function startCalendar(api: DesktopApi): void {
       row.append(name, text);
       details.append(row);
     };
-    addDetail("Location", event.location?.trim() || "No location");
-    addDetail("Calendar", event.calendar || "Unknown calendar");
-    addDetail("Meeting link", event.joinUrl || "No meeting link");
+    for (const [label, value] of eventDetailRows(event)) addDetail(label, value);
 
     const actions = document.createElement("div");
     actions.className = "event-details-actions";
@@ -545,12 +544,14 @@ function startCalendar(api: DesktopApi): void {
       copy.dataset.focusKey = "event-details-copy";
       copy.textContent = "Copy link";
       copy.addEventListener("click", () => {
-        if (!navigator.clipboard?.writeText) {
-          showFailure("Couldn’t copy the meeting link");
-          return;
-        }
-        void navigator.clipboard.writeText(meetingUrl).then(
-          () => announce("Meeting link copied"),
+        void api.copyMeetingLink(meetingUrl).then(
+          () => {
+            copy.textContent = "Copied";
+            announce("Meeting link copied");
+            window.setTimeout(() => {
+              copy.textContent = "Copy link";
+            }, 2000);
+          },
           () => showFailure("Couldn’t copy the meeting link"),
         );
       });
@@ -568,7 +569,9 @@ function startCalendar(api: DesktopApi): void {
       );
     });
     actions.append(open);
-    panel.append(back, title, when, details, actions);
+    panel.append(back, title, when);
+    if (details.childElementCount) panel.append(details);
+    panel.append(actions);
     return panel;
   };
 
